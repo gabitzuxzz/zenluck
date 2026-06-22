@@ -1,0 +1,143 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Rarity {
+  COMMON
+  UNCOMMON
+  RARE
+  EPIC
+  LEGENDARY
+  MYTHIC
+}
+
+enum TransactionStatus {
+  PENDING
+  CONFIRMED
+  FAILED
+}
+
+enum TransactionType {
+  DEPOSIT
+  CASE_OPEN
+  WITHDRAWAL
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  username  String   @unique
+  password  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  wallet       Wallet?
+  openHistory  OpenHistory[]
+  inventory    InventoryItem[]
+  transactions Transaction[]
+  deliverables Deliverable[]
+}
+
+model Wallet {
+  id        String   @id @default(uuid())
+  balance   Float    @default(0)
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  transactions Transaction[]
+}
+
+model Case {
+  id        String   @id @default(uuid())
+  name      String
+  slug      String   @unique
+  description String?
+  price     Float
+  imageUrl  String?
+  color     String   @default("#2ecc71")
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  items      CaseItem[]
+  openHistories OpenHistory[]
+}
+
+model CaseItem {
+  id       String @id @default(uuid())
+  caseId   String
+  case     Case   @relation(fields: [caseId], references: [id])
+  name     String
+  imageUrl String?
+  rarity   Rarity @default(COMMON)
+  value    Float
+  weight   Float  @default(10.0)
+
+  openHistories    OpenHistory[]
+  inventoryItems   InventoryItem[]
+  deliverables     Deliverable[]
+}
+
+model Deliverable {
+  id         String   @id @default(uuid())
+  caseItemId String
+  caseItem   CaseItem @relation(fields: [caseItemId], references: [id])
+  content    String
+  status     DeliverableStatus @default(AVAILABLE)
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id])
+  inventoryItem InventoryItem?
+  deliveredAt DateTime?
+  createdAt  DateTime @default(now())
+}
+
+enum DeliverableStatus {
+  AVAILABLE
+  DELIVERED
+  CLAIMED
+}
+
+model OpenHistory {
+  id         String   @id @default(uuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id])
+  caseId     String
+  case       Case     @relation(fields: [caseId], references: [id])
+  caseItemId String
+  caseItem   CaseItem @relation(fields: [caseItemId], references: [id])
+  roll       Float
+  createdAt  DateTime @default(now())
+}
+
+model InventoryItem {
+  id           String   @id @default(uuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id])
+  caseItemId   String
+  caseItem     CaseItem @relation(fields: [caseItemId], references: [id])
+  deliverableId String? @unique
+  deliverable  Deliverable? @relation(fields: [deliverableId], references: [id])
+  createdAt    DateTime @default(now())
+}
+
+model Transaction {
+  id               String              @id @default(uuid())
+  walletId         String?
+  wallet           Wallet?             @relation(fields: [walletId], references: [id])
+  userId           String
+  user             User                @relation(fields: [userId], references: [id])
+  type             TransactionType
+  amount           Float
+  status           TransactionStatus   @default(PENDING)
+  description      String?
+  paymentReference String?
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+}
